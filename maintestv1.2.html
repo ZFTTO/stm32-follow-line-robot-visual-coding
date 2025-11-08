@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>循迹小车可视化编程</title>
+    <script src="https://unpkg.com/blockly/blockly.min.js"></script>
+    <script src="https://unpkg.com/blockly/blocks_compressed.js"></script>
+    <script src="https://unpkg.com/blockly/javascript_compressed.js"></script>
+    <script src="https://unpkg.com/blockly/msg/zh-hans.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(90deg, #2c3e50, #4a6491);
+            color: white;
+            padding: 20px 30px;
+            text-align: center;
+            border-bottom: 5px solid #3498db;
+        }
+        
+        h1 {
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .main-content {
+            display: flex;
+            min-height: 600px;
+        }
+        
+        .workspace-container {
+            flex: 1;
+            position: relative;
+            border-right: 2px solid #e0e0e0;
+        }
+        
+        #blocklyDiv {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .code-panel {
+            width: 450px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-header {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            font-size: 1.2rem;
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+        }
+        
+        .code-area {
+            flex: 1;
+            padding: 15px;
+            background-color: #1e272e;
+            overflow-y: auto;
+        }
+        
+        #generatedCode {
+            background-color: #1e272e;
+            color: #e0e0e0;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            height: 100%;
+            border: 1px solid #34495e;
+            overflow-y: auto;
+        }
+        
+        .controls {
+            padding: 20px;
+            background-color: #34495e;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            border-top: 2px solid #3498db;
+        }
+        
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: white;
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+            color: white;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn:active {
+            transform: translateY(1px);
+        }
+        
+        .instructions {
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .instructions h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ol {
+            padding-left: 20px;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+        
+        .example {
+            background-color: #e8f4fc;
+            border-left: 4px solid #3498db;
+            padding: 10px 15px;
+            margin-top: 15px;
+            border-radius: 0 5px 5px 0;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 15px;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 1024px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .code-panel {
+                width: 100%;
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Arduino循迹小车可视化编程</h1>
+            <div class="subtitle">通过拖放代码块轻松编程您的循迹小车</div>
+        </header>
+        
+        <div class="main-content">
+            <div class="workspace-container">
+                <div id="blocklyDiv"></div>
+            </div>
+            
+            <div class="code-panel">
+                <div class="panel-header">生成的Arduino代码</div>
+                <div class="code-area">
+                    <pre id="generatedCode">// 生成的Arduino代码将显示在这里
+// 请在工作区拖放代码块来生成代码</pre>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn btn-primary" onclick="generateCode()">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M13.5 3a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h11zm-11-1A1.5 1.5 0 0 0 1 3.5v9A1.5 1.5 0 0 0 2.5 14h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 13.5 2h-11z"/>
+                    <path d="M5 8a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5A.5.5 0 0 1 5 8zm0-2.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zm0 5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5z"/>
+                </svg>
+                生成代码
+            </button>
+            <button class="btn btn-success" onclick="downloadCode()">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                    <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
+                </svg>
+                下载代码
+            </button>
+            <button class="btn btn-warning" onclick="resetWorkspace()">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                    <path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2v1z"/>
+                    <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466z"/>
+                </svg>
+                重置工作区
+            </button>
+        </div>
+        
+        <div class="instructions">
+            <h3>使用说明</h3>
+            <ol>
+                <li>从左侧工具箱选择代码块，拖放到工作区</li>
+                <li>将代码块拼接组合成完整的程序逻辑</li>
+                <li>点击"生成代码"按钮查看右侧生成的Arduino代码</li>
+                <li>点击"下载代码"按钮保存.ino文件</li>
+                <li>在Arduino IDE中打开下载的文件并上传到您的小车</li>
+            </ol>
+            
+            <div class="example">
+                <strong>示例：</strong> 尝试使用"传感器检测"和"电机控制"代码块创建一个基本的循迹逻辑。
+            </div>
+        </div>
+        
+        <footer>
+            <p>循迹小车可视化编程工具 &copy; 2023 | 适用于ELEC1100课程项目</p>
+        </footer>
+    </div>
+
+    <script>
+        // 初始化Blockly工作区
+        const workspace = Blockly.inject('blocklyDiv', {
+            toolbox: {
+                "kind": "categoryToolbox",
+                "contents": [
+                    {
+                        "kind": "category",
+                        "name": "传感器",
+                        "colour": 230,
+                        "contents": [
+                            {
+                                "kind": "block",
+                                "type": "sensor_read"
+                            },
+                            {
+                                "kind": "block",
+                                "type": "sensor_condition"
+                            },
+                            {
+                                "kind": "block",
+                                "type": "sensor_digital_read"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "category",
+                        "name": "电机控制",
+                        "colour": 120,
+                        "contents": [
+                            {
+                                "kind": "block",
+                                "type": "motor_control"
+                            },
+                            {
+                                "kind": "block",
+                                "type": "motor_direction"
+                            },
+                            {
+                                "kind": "block",
+                                "type": "motor_speed_direction"
+                            },
+                            {
+                                "kind": "block",
+                                "type": "stop_motors"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "category",
+                        "name": "逻辑控制",
+                        "colour": 210,
+                        "contents": [
+                            {
+                                "kind": "block",
+                                "type": "controls_if"
+                            },
+                            {
+                                "kind": "block",
+                                "type": "logic_compare"
+                            },
+                            {
+                                "kind": "block",
+                                "type": "logic_operation"
+                            },
+                            {
+                                "kind": "block",
+                                "type": "controls_whileUntil"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "category",
+                        "name": "时间",
+                        "colour": 60,
+                        "contents": [
+                            {
+                                "kind": "block",
+                                "type": "delay_block"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "category",
+                        "name": "变量",
+                        "colour": 330,
+                        "custom": "VARIABLE"
+                    },
+                    {
+                        "kind": "category",
+                        "name": "函数",
+                        "colour": 290,
+                        "custom": "PROCEDURE"
+                    }
+                ]
+            },
+            collapse: true,
+            comments: true,
+            disable: false,
+            maxBlocks: Infinity,
+            trashcan: true,
+            horizontalLayout: false,
+            toolboxPosition: 'start',
+            css: true,
+            media: 'https://blockly-demo.appspot.com/static/media/',
+            rtl: false,
+            scrollbars: true,
+            sounds: true,
+            oneBasedIndex: true,
+            grid: {
+                spacing: 20,
+                length: 1,
+                colour: '#ccc',
+                snap: true
+            },
+            zoom: {
+                controls: true,
+                wheel: true,
+                startScale: 1.0,
+                maxScale: 3,
+                minScale: 0.3,
+                scaleSpeed: 1.2
+            }
+        });
+
+        // 定义传感器读取块
+        Blockly.Blocks['sensor_read'] = {
+            init: function() {
+                this.appendDummyInput()
+                    .appendField("读取传感器")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["左侧传感器", "leftSensor"],
+                        ["右侧传感器", "rightSensor"],
+                        ["碰撞传感器", "bumperSensor"]
+                    ]), "SENSOR");
+                this.setOutput(true, "Number");
+                this.setColour(230);
+                this.setTooltip("读取指定传感器的值");
+                this.setHelpUrl("");
+            }
+        };
+
+        // 定义传感器条件块
+        Blockly.Blocks['sensor_condition'] = {
+            init: function() {
+                this.appendDummyInput()
+                    .appendField("传感器")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["左侧传感器", "leftSensor"],
+                        ["右侧传感器", "rightSensor"],
+                        ["碰撞传感器", "bumperSensor"]
+                    ]), "SENSOR")
+                    .appendField("检测到")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["白线", "WHITE"],
+                        ["黑线", "BLACK"]
+                    ]), "CONDITION");
+                this.setOutput(true, "Boolean");
+                this.setColour(230);
+                this.setTooltip("检查传感器是否检测到白线或黑线");
+                this.setHelpUrl("");
+            }
+        };
+
+        // 定义数字传感器读取块
+        Blockly.Blocks['sensor_digital_read'] = {
+            init: function() {
+                this.appendDummyInput()
+                    .appendField("数字读取")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["左侧传感器", "pinL_Sensor"],
+                        ["右侧传感器", "pinR_Sensor"],
+                        ["碰撞传感器", "pinB_Sensor"]
+                    ]), "SENSOR");
+                this.setOutput(true, "Number");
+                this.setColour(230);
+                this.setTooltip("从数字引脚读取传感器值");
+                this.setHelpUrl("");
+            }
+        };
+
+        // 定义电机控制块
+        Blockly.Blocks['motor_control'] = {
+            init: function() {
+                this.appendDummyInput()
+                    .appendField("设置")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["左侧电机", "LEFT"],
+                        ["右侧电机", "RIGHT"],
+                        ["两个电机", "BOTH"]
+                    ]), "MOTOR")
+                    .appendField("速度")
+                    .appendField(new Blockly.FieldNumber(0, 0, 255), "SPEED");
+                this.setPreviousStatement(true, null);
+                this.setNextStatement(true, null);
+                this.setColour(120);
+                this.setTooltip("设置电机的速度(0-255)");
+                this.setHelpUrl("");
+            }
+        };
+
+        // 定义电机方向块
+        Blockly.Blocks['motor_direction'] = {
+            init: function() {
+                this.appendDummyInput()
+                    .appendField("设置")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["左侧电机", "LEFT"],
+                        ["右侧电机", "RIGHT"],
+                        ["两个电机", "BOTH"]
+                    ]), "MOTOR")
+                    .appendField("方向为")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["前进", "FORWARD"],
+                        ["后退", "BACKWARD"]
+                    ]), "DIRECTION");
+                this.setPreviousStatement(true, null);
+                this.setNextStatement(true, null);
+                this.setColour(120);
+                this.setTooltip("设置电机的转动方向");
+                this.setHelpUrl("");
+            }
+        };
+
+        // 定义电机速度和方向块
+        Blockly.Blocks['motor_speed_direction'] = {
+            init: function() {
+                this.appendDummyInput()
+                    .appendField("设置")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["左侧电机", "LEFT"],
+                        ["右侧电机", "RIGHT"],
+                        ["两个电机", "BOTH"]
+                    ]), "MOTOR")
+                    .appendField("速度")
+                    .appendField(new Blockly.FieldNumber(0, 0, 255), "SPEED")
+                    .appendField("方向")
+                    .appendField(new Blockly.FieldDropdown([
+                        ["前进", "FORWARD"],
+                        ["后退", "BACKWARD"]
+                    ]), "DIRECTION");
+                this.setPreviousStatement(true, null);
+                this.setNextStatement(true, null);
+                this.setColour(120);
+                this.setTooltip("同时设置电机的速度和方向");
+                this.setHelpUrl("");
+            }
+        };
+
+        // 定义停止电机块
+        Blockly.Blocks['stop_motors'] = {
+            init: function() {
+                this.appendDummyInput()
+                    .appendField("停止所有电机");
+                this.setPreviousStatement(true, null);
+                this.setNextStatement(true, null);
+                this.setColour(120);
+                this.setTooltip("停止所有电机");
+                this.setHelpUrl("");
+            }
+        };
+
+        // 定义延时块
+        Blockly.Blocks['delay_block'] = {
+            init: function() {
+                this.appendDummyInput()
+                    .appendField("延时")
+                    .appendField(new Blockly.FieldNumber(1000, 0, 100000), "DELAY_TIME")
+                    .appendField("毫秒");
+                this.setPreviousStatement(true, null);
+                this.setNextStatement(true, null);
+                this.setColour(60);
+                this.setTooltip("延时指定的毫秒数");
+                this.setHelpUrl("");
+            }
+        };
+
+        // 生成Arduino代码的函数
+        function generateCode() {
+            try {
+                // 生成JavaScript代码
+                const jsCode = Blockly.JavaScript.workspaceToCode(workspace);
+                
+                // 转换为Arduino代码
+                const arduinoCode = convertToArduino(jsCode);
+                
+                // 显示生成的代码
+                document.getElementById('generatedCode').textContent = arduinoCode;
+            } catch (error) {
+                document.getElementById('generatedCode').textContent = "生成代码时出错: " + error.message;
+            }
+        }
+
+        // 将JavaScript代码转换为Arduino代码
+        function convertToArduino(jsCode) {
+            // 基本Arduino代码模板
+            let arduinoCode = `/*
+  ELEC1100 循迹小车程序
+  通过可视化编程生成
+
+  引脚定义:
+  - 左侧传感器: A5
+  - 右侧传感器: A3
+  - 碰撞传感器: A4
+  - 左侧电机速度: 9
+  - 左侧电机方向: 10
+  - 右侧电机速度: 11
+  - 右侧电机方向: 12
+*/
+
+// 引脚定义
+const int pinL_Sensor = A5;      // 左侧传感器
+const int pinR_Sensor = A3;      // 右侧传感器
+const int pinB_Sensor = A4;      // 碰撞传感器
+
+const int pinL_PWM = 9;          // 左侧电机速度
+const int pinL_DIR = 10;         // 左侧电机方向
+const int pinR_PWM = 11;         // 右侧电机速度
+const int pinR_DIR = 12;         // 右侧电机方向
+
+// 传感器变量
+int bumperSensor = 0;
+int leftSensor = 0;
+int rightSensor = 0;
+
+void setup() {
+  // 设置引脚模式
+  pinMode(pinB_Sensor, INPUT);
+  pinMode(pinL_Sensor, INPUT);
+  pinMode(pinR_Sensor, INPUT);
+  
+  pinMode(pinL_DIR, OUTPUT);
+  pinMode(pinR_DIR, OUTPUT);
+  
+  pinMode(pinL_PWM, OUTPUT);
+  pinMode(pinR_PWM, OUTPUT);
+  
+  // 初始化电机方向
+  digitalWrite(pinL_DIR, HIGH);
+  digitalWrite(pinR_DIR, HIGH);
+  
+  // 停止电机
+  analogWrite(pinL_PWM, 0);
+  analogWrite(pinR_PWM, 0);
+}
+
+void loop() {
+  // 读取传感器值
+  bumperSensor = digitalRead(pinB_Sensor);
+  leftSensor = digitalRead(pinL_Sensor);
+  rightSensor = digitalRead(pinR_Sensor);
+  
+  // 用户代码开始
+`;
+
+            // 添加用户代码
+            if (jsCode && jsCode.trim() !== '') {
+                const lines = jsCode.split('\n');
+                for (let line of lines) {
+                    if (line.trim() === '') continue;
+                    
+                    // 转换常见的JavaScript语句为Arduino语句
+                    let arduinoLine = line
+                        .replace(/console\.log\(.*\);/g, '')
+                        .replace(/alert\(.*\);/g, '')
+                        .replace(/var /g, '')
+                        .replace(/let /g, '')
+                        .replace(/const /g, '');
+                    
+                    // 处理电机控制
+                    arduinoLine = arduinoLine.replace(/setMotorSpeed\(['"](LEFT|RIGHT|BOTH)['"], (\d+)\);/g, function(match, motor, speed) {
+                        if (motor === 'LEFT') {
+                            return `analogWrite(pinL_PWM, ${speed});`;
+                        } else if (motor === 'RIGHT') {
+                            return `analogWrite(pinR_PWM, ${speed});`;
+                        } else {
+                            return `analogWrite(pinL_PWM, ${speed});\n  analogWrite(pinR_PWM, ${speed});`;
+                        }
+                    });
+                    
+                    // 处理电机方向
+                    arduinoLine = arduinoLine.replace(/setMotorDirection\(['"](LEFT|RIGHT|BOTH)['"], ['"](FORWARD|BACKWARD)['"]\);/g, function(match, motor, direction) {
+                        const dirValue = direction === 'FORWARD' ? 'HIGH' : 'LOW';
+                        if (motor === 'LEFT') {
+                            return `digitalWrite(pinL_DIR, ${dirValue});`;
+                        } else if (motor === 'RIGHT') {
+                            return `digitalWrite(pinR_DIR, ${dirValue});`;
+                        } else {
+                            return `digitalWrite(pinL_DIR, ${dirValue});\n  digitalWrite(pinR_DIR, ${dirValue});`;
+                        }
+                    });
+                    
+                    // 处理延时
+                    arduinoLine = arduinoLine.replace(/delay\((\d+)\);/g, 'delay($1);');
+                    
+                    // 处理传感器条件
+                    arduinoLine = arduinoLine.replace(/sensorCondition\(['"](leftSensor|rightSensor|bumperSensor)['"], ['"](WHITE|BLACK)['"]\)/g, function(match, sensor, condition) {
+                        const expectedValue = condition === 'WHITE' ? '0' : '1';
+                        return `${sensor} == ${expectedValue}`;
+                    });
+                    
+                    // 处理停止电机
+                    arduinoLine = arduinoLine.replace(/stopMotors\(\);/g, 'analogWrite(pinL_PWM, 0);\n  analogWrite(pinR_PWM, 0);');
+                    
+                    if (arduinoLine.trim() !== '') {
+                        arduinoCode += '  ' + arduinoLine + '\n';
+                    }
+                }
+            } else {
+                arduinoCode += '  // 请在工作区添加代码块\n';
+            }
+
+            arduinoCode += `  // 用户代码结束
+}`;
+
+            return arduinoCode;
+        }
+
+        // 下载代码
+        function downloadCode() {
+            const code = document.getElementById('generatedCode').textContent;
+            if (!code || code.includes('生成的Arduino代码将显示在这里') || code.includes('请在工作区添加代码块')) {
+                alert('请先生成有效的代码！');
+                return;
+            }
+            
+            const blob = new Blob([code], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'robot_car.ino';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // 重置工作区
+        function resetWorkspace() {
+            if (confirm('确定要重置工作区吗？所有未保存的更改将丢失。')) {
+                workspace.clear();
+                document.getElementById('generatedCode').textContent = '// 生成的Arduino代码将显示在这里\n// 请在工作区拖放代码块来生成代码';
+            }
+        }
+
+        // 为Blockly块定义JavaScript代码生成器
+        Blockly.JavaScript['sensor_read'] = function(block) {
+            const sensor = block.getFieldValue('SENSOR');
+            return [`${sensor}`, Blockly.JavaScript.ORDER_ATOMIC];
+        };
+
+        Blockly.JavaScript['sensor_condition'] = function(block) {
+            const sensor = block.getFieldValue('SENSOR');
+            const condition = block.getFieldValue('CONDITION');
+            return [`sensorCondition('${sensor}', '${condition}')`, Blockly.JavaScript.ORDER_ATOMIC];
+        };
+
+        Blockly.JavaScript['sensor_digital_read'] = function(block) {
+            const sensor = block.getFieldValue('SENSOR');
+            return [`digitalRead(${sensor})`, Blockly.JavaScript.ORDER_ATOMIC];
+        };
+
+        Blockly.JavaScript['motor_control'] = function(block) {
+            const motor = block.getFieldValue('MOTOR');
+            const speed = block.getFieldValue('SPEED');
+            return `setMotorSpeed('${motor}', ${speed});\n`;
+        };
+
+        Blockly.JavaScript['motor_direction'] = function(block) {
+            const motor = block.getFieldValue('MOTOR');
+            const direction = block.getFieldValue('DIRECTION');
+            return `setMotorDirection('${motor}', '${direction}');\n`;
+        };
+
+        Blockly.JavaScript['motor_speed_direction'] = function(block) {
+            const motor = block.getFieldValue('MOTOR');
+            const speed = block.getFieldValue('SPEED');
+            const direction = block.getFieldValue('DIRECTION');
+            
+            let code = '';
+            if (motor === 'LEFT' || motor === 'BOTH') {
+                code += `setMotorDirection('LEFT', '${direction}');\n`;
+                code += `setMotorSpeed('LEFT', ${speed});\n`;
+            }
+            if (motor === 'RIGHT' || motor === 'BOTH') {
+                code += `setMotorDirection('RIGHT', '${direction}');\n`;
+                code += `setMotorSpeed('RIGHT', ${speed});\n`;
+            }
+            
+            return code;
+        };
+
+        Blockly.JavaScript['stop_motors'] = function(block) {
+            return 'stopMotors();\n';
+        };
+
+        Blockly.JavaScript['delay_block'] = function(block) {
+            const delayTime = block.getFieldValue('DELAY_TIME');
+            return `delay(${delayTime});\n`;
+        };
+    </script>
+</body>
+</html>
